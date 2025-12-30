@@ -48,6 +48,7 @@ torchdiffeq = "*"
 x-transformers = "*"
 rich = "<13.5.0"
 qa-metrics = ">=0.2.42"
+chunkformer = ">=1.2.0"  # Vietnamese audio encoder (ChunkFormer-RNNT)
 
 [tool.poetry.group.dev.dependencies]
 black = "~24.4.2"

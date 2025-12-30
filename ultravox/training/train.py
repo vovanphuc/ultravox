@@ -264,6 +264,7 @@ def train(config: config_base.TrainConfig):
             eval_steps=config.val_steps,
             save_strategy="steps" if config.save_steps else "no",
             save_steps=config.save_steps,
+            save_total_limit=config.save_total_limit,
             logging_first_step=True,
             logging_dir=str(config.logs_dir),
             logging_steps=config.logging_steps,

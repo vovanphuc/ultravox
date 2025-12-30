@@ -447,7 +447,24 @@ class UltravoxModel(transformers.LlamaPreTrainedModel, GenerationMixin):
             transformers.modeling_utils._init_weights
             and config.audio_model_id is not None
         ):
-            if "whisper" in config.audio_model_id.lower():
+            # Check for ChunkFormer Vietnamese ASR encoder
+            if "chunkformer" in config.audio_model_id.lower():
+                from .chunkformer_encoder import ChunkFormerEncoderWrapper
+
+                assert config.audio_latency_block_size in (
+                    None,
+                    0,
+                ), "ChunkFormer does not support audio latency masking"
+                audio_tower = ChunkFormerEncoderWrapper.from_pretrained(
+                    config.audio_model_id
+                )
+                # Apply dtype
+                if config.torch_dtype is not None:
+                    dtype = config.torch_dtype
+                    if isinstance(dtype, str):
+                        dtype = getattr(torch, dtype)
+                    audio_tower = audio_tower.to(dtype)
+            elif "whisper" in config.audio_model_id.lower():
                 audio_tower = ModifiedWhisperEncoder.from_pretrained(
                     config.audio_model_id, **kwargs
                 )
@@ -467,7 +484,19 @@ class UltravoxModel(transformers.LlamaPreTrainedModel, GenerationMixin):
                 )
         else:
             with accelerate.init_empty_weights():
-                if "whisper" in config.audio_config._name_or_path.lower():
+                # Check for ChunkFormer in config
+                if hasattr(config.audio_config, '_name_or_path') and "chunkformer" in config.audio_config._name_or_path.lower():
+                    from .chunkformer_encoder import ChunkFormerEncoderWrapper, ChunkFormerConfig
+
+                    assert config.audio_latency_block_size in (
+                        None,
+                        0,
+                    ), "ChunkFormer does not support audio latency masking"
+                    chunkformer_config = ChunkFormerConfig(
+                        model_id=config.audio_config._name_or_path
+                    )
+                    audio_tower = ChunkFormerEncoderWrapper(config=chunkformer_config)
+                elif "whisper" in config.audio_config._name_or_path.lower():
                     audio_tower = ModifiedWhisperEncoder(config.audio_config)
                     audio_tower.init_latency_mask(
                         config.audio_latency_block_size,

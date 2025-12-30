@@ -1,0 +1,85 @@
+# Training configuration for Vietnamese Audio-Text model
+# Audio Encoder: khanhld/chunkformer-rnnt-large-vie (113M params)
+# LLM: Qwen/Qwen3-1.7B (1.7B params)
+# Task: QA/Instruction-following (audio + question/instruction -> answer)
+# Hardware: RTX 5090 32GB VRAM
+
+model_type: "ultravox"
+text_model: "Qwen/Qwen3-1.7B"
+audio_model: "khanhld/chunkformer-rnnt-large-vie"
+
+# LoRA configuration for memory-efficient training on 32GB VRAM
+# LLM with LoRA for fine-tuning
+text_model_lora_config:
+  r: 16
+  lora_alpha: 32
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+# Freeze audio encoder initially (set r: 8 to fine-tune with LoRA)
+audio_model_lora_config:
+  r: 0
+
+# Projector settings (v0.5+ style)
+projector_ln_mid: true
+
+# Training datasets
+# NOTE: Update "vietnamese-custom-qa" path in ultravox/data/configs/vietnamese_custom.py
+# Format: audio + question -> answer
+train_sets:
+  - name: vietnamese-custom-qa
+
+val_sets: []
+
+eval_sets: []
+
+# Dataset arguments for long audio support (30s to 10 minutes)
+train_dataset_args:
+  max_audio_duration_secs: 600  # 10 minutes max
+  shuffle: true
+  shuffle_buffer_size: 2000
+  language_aware_user_prompts: true
+
+val_dataset_args:
+  max_samples: 200
+  max_audio_duration_secs: 600
+
+eval_dataset_args:
+  max_samples: 500
+  max_audio_duration_secs: 600
+
+# Training hyperparameters optimized for 32GB VRAM
+batch_size: 2
+grad_accum_steps: 8  # Effective batch size = 16
+val_batch_size: 4
+eval_batch_size: 4
+
+# Optimizer settings
+optimizer: "adamw_torch"
+lr: 1e-4
+lr_scheduler: "cosine"
+lr_warmup_steps: 500
+weight_decay: 0.01
+
+# Training steps
+max_steps: 10000
+num_epochs: 1
+
+# Validation and checkpointing
+val_steps: 500
+save_steps: 1000
+logging_steps: 50
+
+# Precision settings
+data_type: "bfloat16"
+bf16_training: true
+
+# Logging
+report_logs_to: ["tensorboard", "wandb"]
+run_tags: ["vietnamese", "chunkformer", "qwen3", "long-audio"]
+
+# Loss configuration
+loss_config:
+  loss_function: "ce"  # CrossEntropy for continuation task
+
+# Workers
+num_workers: 4

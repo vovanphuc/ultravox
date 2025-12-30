@@ -152,7 +152,12 @@ class UltravoxConfig(transformers.PretrainedConfig):
                 ](**text_config)
 
         if audio_model_id is not None:
-            audio_config = transformers.AutoConfig.from_pretrained(audio_model_id)
+            # Handle ChunkFormer specially since it's not a standard HuggingFace model
+            if "chunkformer" in audio_model_id.lower():
+                from .chunkformer_encoder import ChunkFormerConfig
+                audio_config = ChunkFormerConfig(model_id=audio_model_id)
+            else:
+                audio_config = transformers.AutoConfig.from_pretrained(audio_model_id)
         else:
             audio_config = audio_config or {}
             if isinstance(audio_config, dict):

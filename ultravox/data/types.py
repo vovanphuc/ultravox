@@ -64,7 +64,7 @@ class VoiceDatasetArgs:
     """Buffer size for shuffling the dataset. Only used for streaming datasets."""
     max_audio_duration_secs: float = 16
     """Whether to skip samples with audio longer than this duration. -1 means no filtering"""
-    max_input_characters: Optional[int] = 2200
+    max_input_characters: Optional[int] = 5000
     """Used for direct messages input. Skips samples with input characters longer than this value."""
     max_samples: int = -1
     """max number of samples to use per dataset"""

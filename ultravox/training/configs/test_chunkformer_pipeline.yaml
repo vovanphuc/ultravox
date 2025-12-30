@@ -1,0 +1,55 @@
+# Test configuration for ChunkFormer + Qwen3 pipeline validation
+# Uses CommonVoice Vietnamese dataset for testing
+
+model_type: "ultravox"
+text_model: "Qwen/Qwen3-1.7B"
+audio_model: "khanhld/chunkformer-rnnt-large-vie"
+
+# LoRA configuration
+text_model_lora_config:
+  r: 16
+  lora_alpha: 32
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+audio_model_lora_config:
+  r: 0
+
+projector_ln_mid: true
+
+# Use CommonVoice Vietnamese for testing
+train_sets:
+  - name: commonvoice-vi-continuation
+
+val_sets: []
+
+eval_sets: []
+
+# Limit samples for quick testing
+train_dataset_args:
+  max_audio_duration_secs: 60
+  shuffle: true
+  max_samples: 50
+
+val_dataset_args:
+  max_samples: 10
+  max_audio_duration_secs: 60
+
+# Small batch for testing
+batch_size: 2
+grad_accum_steps: 1
+val_batch_size: 1
+
+# Test only 5 steps
+max_steps: 100
+val_steps: 0
+save_steps: 0
+logging_steps: 1
+
+# Precision
+data_type: "bfloat16"
+bf16_training: true
+
+# Disable logging for testing
+report_logs_to: []
+
+num_workers: 2

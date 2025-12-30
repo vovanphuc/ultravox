@@ -74,7 +74,7 @@ class UltravoxProcessor(transformers.ProcessorMixin):
     """
 
     attributes = ["audio_processor", "tokenizer"]
-    audio_processor_class = ("WhisperProcessor",)
+    audio_processor_class = ("WhisperProcessor", "ChunkFormerProcessor")
     tokenizer_class = (
         "PreTrainedTokenizer",
         "PreTrainedTokenizerFast",
@@ -125,18 +125,47 @@ class UltravoxProcessor(transformers.ProcessorMixin):
                 "openai/whisper-tiny"
             )
 
-        super().__init__(audio_processor=audio_processor, tokenizer=tokenizer)
+        # Check if this is a ChunkFormerProcessor (custom class not in transformers registry)
+        # If so, we need to bypass the strict type checking in ProcessorMixin
+        is_chunkformer = type(audio_processor).__name__ == "ChunkFormerProcessor"
+
+        if is_chunkformer:
+            # Bypass ProcessorMixin's strict type checking for custom processors
+            # Set attributes directly instead of calling super().__init__
+            self.audio_processor = audio_processor
+            self.tokenizer = tokenizer
+        else:
+            super().__init__(audio_processor=audio_processor, tokenizer=tokenizer)
+
+    @property
+    def chat_template(self):
+        """Return the tokenizer's chat template for compatibility with HF save_pretrained."""
+        return getattr(self.tokenizer, 'chat_template', None)
+
+    @chat_template.setter
+    def chat_template(self, value):
+        """Set the chat template on the tokenizer."""
+        if hasattr(self.tokenizer, 'chat_template'):
+            self.tokenizer.chat_template = value
 
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path: str, **kwargs):
         config: UltravoxConfig = transformers.AutoConfig.from_pretrained(
             pretrained_model_name_or_path, **kwargs
         )
-        audio_processor = transformers.AutoProcessor.from_pretrained(
+        audio_model_id = (
             config.audio_model_id
             or config.audio_config._name_or_path
             or "openai/whisper-tiny"
         )
+
+        # Check for ChunkFormer and use custom processor
+        if "chunkformer" in audio_model_id.lower():
+            from .chunkformer_processor import ChunkFormerProcessor
+
+            audio_processor = ChunkFormerProcessor()
+        else:
+            audio_processor = transformers.AutoProcessor.from_pretrained(audio_model_id)
 
         tokenizer = transformers.AutoTokenizer.from_pretrained(
             pretrained_model_name_or_path, **kwargs
@@ -302,12 +331,18 @@ class UltravoxProcessor(transformers.ProcessorMixin):
                 **kwargs,
             )
 
+            # Handle both BatchFeature objects and plain dicts (e.g., from ChunkFormerProcessor)
+            if isinstance(x, dict):
+                input_feat = x.get("input_features", x.get("input_values"))
+                attn_mask = x.get("attention_mask")
+            else:
+                input_feat = x.input_features if "input_features" in x else x.input_values
+                attn_mask = x.attention_mask
+
             data.update(
                 self._chunk_and_pad_audio(
-                    audio_values=torch.as_tensor(
-                        x.input_features if "input_features" in x else x.input_values
-                    ),
-                    audio_lens=torch.as_tensor(x.attention_mask).sum(-1),
+                    audio_values=torch.as_tensor(input_feat),
+                    audio_lens=torch.as_tensor(attn_mask).sum(-1),
                     include_audio_num_chunks=include_audio_num_chunks,
                 )
             )

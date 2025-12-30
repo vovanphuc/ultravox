@@ -133,15 +133,36 @@ class VoiceDataset(SizedIterableDataset):
         streaming: bool = True,
         audio_field: Optional[str] = None,
     ) -> data.Dataset:
-        # HF datasets sometimes fails to download due to network issues, so retry a few times.
-        dataset = hf_datasets.load_dataset(
-            path,
-            name,
-            split=split,
-            trust_remote_code=True,
-            streaming=streaming,
-            download_config=hf_datasets.DownloadConfig(max_retries=10),
+        # Check if this is a local dataset saved with save_to_disk()
+        # (contains dataset_dict.json or dataset_info.json)
+        is_local_disk_dataset = (
+            os.path.isdir(path) and
+            (os.path.exists(os.path.join(path, "dataset_dict.json")) or
+             os.path.exists(os.path.join(path, "dataset_info.json")))
         )
+
+        if is_local_disk_dataset:
+            # Load local dataset saved with save_to_disk()
+            full_dataset = hf_datasets.load_from_disk(path)
+            if isinstance(full_dataset, hf_datasets.DatasetDict):
+                dataset = full_dataset[split] if split else full_dataset
+            else:
+                dataset = full_dataset
+            # Convert to iterable dataset with multiple shards for multi-worker support
+            # Use at least 4 shards to support up to 4 workers
+            num_shards = max(4, len(dataset) // 1000)  # 1 shard per 1000 samples, min 4
+            dataset = dataset.to_iterable_dataset(num_shards=num_shards)
+        else:
+            # HF datasets sometimes fails to download due to network issues, so retry a few times.
+            dataset = hf_datasets.load_dataset(
+                path,
+                name,
+                split=split,
+                trust_remote_code=True,
+                streaming=streaming,
+                download_config=hf_datasets.DownloadConfig(max_retries=10),
+            )
+
         if audio_field is not None:
             dataset = dataset.cast_column(
                 audio_field, hf_datasets.Audio(sampling_rate=data_sample.SAMPLE_RATE)

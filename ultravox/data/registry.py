@@ -21,6 +21,7 @@ from ultravox.data.configs import peoplespeech
 from ultravox.data.configs import seamlessalign
 from ultravox.data.configs import shrutilipi
 from ultravox.data.configs import voicebench
+from ultravox.data.configs import vietnamese_custom
 from ultravox.data.configs import voxpopuli
 from ultravox.data.configs import wenetspeech
 
@@ -111,3 +112,4 @@ register_datasets(shrutilipi.configs)
 register_datasets(kathbath.configs)
 register_datasets(indicvoices.configs)
 register_datasets(voicebench.configs)
+register_datasets(vietnamese_custom.configs)

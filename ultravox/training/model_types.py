@@ -54,7 +54,12 @@ class UltravoxModelPack(ModelPack):
         )
         self.text_tokenizer.padding_side = "right"
         self.text_tokenizer.pad_token = self.text_tokenizer.eos_token
-        audio_processor = transformers.AutoProcessor.from_pretrained(args.audio_model)
+        # Handle ChunkFormer specially since it's not a standard HuggingFace model
+        if "chunkformer" in args.audio_model.lower():
+            from ultravox.model.chunkformer_processor import ChunkFormerProcessor
+            audio_processor = ChunkFormerProcessor()
+        else:
+            audio_processor = transformers.AutoProcessor.from_pretrained(args.audio_model)
 
         # Instantiate the model and processor
         self.config = ultravox_config.UltravoxConfig(
@@ -75,10 +80,17 @@ class UltravoxModelPack(ModelPack):
             self.config
         )
 
+        # ChunkFormer has 8x subsampling in encoder (vs Whisper's 2x)
+        # ChunkFormer also handles its own internal chunking, so we disable Ultravox's chunking
+        is_chunkformer = "chunkformer" in args.audio_model.lower()
+        encoder_ds_factor = 8 if is_chunkformer else 2
+        audio_context_size = None if is_chunkformer else self.model.audio_tower_context_length
+
         self.processor = ultravox_processing.UltravoxProcessor(
             audio_processor,
             self.text_tokenizer,
-            audio_context_size=self.model.audio_tower_context_length,
+            audio_context_size=audio_context_size,
+            encoder_ds_factor=encoder_ds_factor,
         )
 
         # loss_config needs to be passed separately just for model training

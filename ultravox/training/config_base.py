@@ -164,6 +164,8 @@ class TrainConfig:
     val_accum_steps: int = 1
     # If save_steps < 1, treated as fraction of total steps
     save_steps: float = 0
+    # Maximum number of checkpoints to keep (None = keep all)
+    save_total_limit: Optional[int] = None
     # Log steps
     logging_steps: int = 1
 
